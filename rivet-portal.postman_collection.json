@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "Rivet portal",
+    "description": "Calls the Rivet board the same way the customer portal does. Set baseUrl and apiKey in the collection variables. After you publish, replace baseUrl with https://your-site/api/v1 and paste the key from the live board. The portal key can file and update bugs only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-Api-Key", "type": "string" },
+      { "key": "value", "value": "{{apiKey}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://tiger-ruby-silver-otter.grok.me/api/v1"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    },
+    {
+      "key": "itemNum",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List projects",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/projects",
+        "description": "Returns every project. PORTAL should already be there."
+      }
+    },
+    {
+      "name": "Create project",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"QA\",\n  \"name\": \"QA board\",\n  \"description\": \"Bugs moved off the portal queue\"\n}"
+        },
+        "url": "{{baseUrl}}/projects",
+        "description": "201 creates the project. 409 means that code already exists. Code is 2 to 12 letters and numbers, starting with a letter."
+      }
+    },
+    {
+      "name": "List new portal bugs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/items?project=PORTAL&kind=bug&state=new",
+          "host": ["{{baseUrl}}"],
+          "path": ["items"],
+          "query": [
+            { "key": "project", "value": "PORTAL" },
+            { "key": "kind", "value": "bug" },
+            { "key": "state", "value": "new" }
+          ]
+        },
+        "description": "Optional filters: project, kind, state, q. state=new is 0. New. Older names inbox and open are accepted on write only."
+      }
+    },
+    {
+      "name": "File a bug",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.item && body.item.num) {",
+              "  pm.collectionVariables.set('itemNum', String(body.item.num));",
+              "}",
+              "pm.test('Bug saved', function () {",
+              "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"project\": \"PORTAL\",\n  \"kind\": \"bug\",\n  \"title\": \"Save fails on the second click\",\n  \"body\": \"1. Open a record\\n2. Save\\n3. Save again\\n\\nExpected: both saves stick.\\nActual: the second click does nothing.\",\n  \"priority\": \"high\",\n  \"severity\": \"major\",\n  \"area\": \"Records\",\n  \"externalRef\": \"PORTAL-1001\"\n}"
+        },
+        "url": "{{baseUrl}}/items",
+        "description": "201 means a new bug. 200 with created false means this externalRef already existed and the ticket was updated. The number is saved as itemNum for the next requests. Check the Bugs board."
+      }
+    },
+    {
+      "name": "Send the same bug again",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"project\": \"PORTAL\",\n  \"kind\": \"bug\",\n  \"title\": \"Save fails on the second click\",\n  \"body\": \"Updated from Postman. Still the same portal ticket.\",\n  \"priority\": \"critical\",\n  \"severity\": \"major\",\n  \"area\": \"Records\",\n  \"externalRef\": \"PORTAL-1001\"\n}"
+        },
+        "url": "{{baseUrl}}/items",
+        "description": "Same project and externalRef updates PORTAL-1001. Change externalRef to PORTAL-1002 when you want a second bug."
+      }
+    },
+    {
+      "name": "Get one bug",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/items/{{itemNum}}",
+        "description": "Use the ticket number, such as 1, or the id, such as PORTAL-AB12."
+      }
+    },
+    {
+      "name": "Update a bug",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"state\": \"planned\",\n  \"priority\": \"critical\"\n}"
+        },
+        "url": "{{baseUrl}}/items/{{itemNum}}",
+        "description": "States: new, planned, reopen, progress, hold, review, review_fix, dev_done, testing, declined, duplicate, done. The key can update bugs only."
+      }
+    },
+    {
+      "name": "Link two tickets",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"from\": \"1\",\n  \"to\": \"2\",\n  \"relation\": \"relates\"\n}"
+        },
+        "url": "{{baseUrl}}/links",
+        "description": "from and to are ticket numbers. relation is parent, blocks, relates, covers, runs, or duplicate. A super user must already exist."
+      }
+    }
+  ]
+}
